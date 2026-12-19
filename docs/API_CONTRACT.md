@@ -76,7 +76,7 @@ Each kind of record is served the same way, e.g. at `/books`.
 | `GET /authors/7/books` | an author's books |
 
 Every record has a numeric `id`.
-Dates are `YYYY-MM-DD`, moments are ISO 8601 with a time zone, and no value is `null`.
+Dates are `YYYY-MM-DD`, moments are ISO 8601 with a time zone, and a field with no value is `null`.
 A user is a record too, at `/users`, and takes a `password` when added, and when edited if it is to change.
 
 `GET /instance-metadata` gives `app_version` and `db_version`, for the foot of each page.

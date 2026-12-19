@@ -7,6 +7,10 @@ User-facing notes for each release are in `release_notes/`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The API contract says plainly that a field with no value is `null`; it could be read as the opposite.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
