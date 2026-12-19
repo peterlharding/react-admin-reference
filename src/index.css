@@ -1,0 +1,52 @@
+/* Bootstrap does nearly everything; these are the app's own measures. */
+
+/* Text and forms at a comfortable width to read; a table as wide as the window, up to a point. */
+.container.page {
+    max-width: 960px;
+}
+
+.container.page-wide {
+    max-width: 1600px;
+}
+
+.list-search {
+    width: 14rem;
+}
+
+.record-fields dt {
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+}
+
+.record-fields .area {
+    white-space: pre-wrap;
+}
+
+.record-image {
+    max-width: 100%;
+    max-height: 240px;
+}
+
+/* Short values get short inputs. */
+.form-control.field-short,
+.form-select.field-short {
+    max-width: 12rem;
+}
+
+/* A message shows whenever there is one; Bootstrap shows it only right after an invalid input. */
+.invalid-feedback:not(:empty) {
+    display: block;
+}
+
+.account-section {
+    max-width: 30rem;
+    margin-top: 2.5rem;
+}
+
+.sign-in {
+    padding-top: 12vh;
+}
+
+.sign-in .card {
+    max-width: 24rem;
+}

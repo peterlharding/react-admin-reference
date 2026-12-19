@@ -1,0 +1,91 @@
+# The nginx site for the app: copy it to /etc/nginx/conf.d, and replace
+#
+#     app.example.com     the app's own host name
+#     /srv/app/dist       where `npm run build` puts the app
+#     127.0.0.1:8600      where the API listens
+#
+# nginx serves the built app and passes /api and /images to the API, as the
+# Vite dev server does in development (vite.config.ts). So the app and the API
+# share one origin: the refresh cookie is first-party, and no CORS is needed.
+
+upstream app_api {
+    server 127.0.0.1:8600;
+    keepalive 16;
+}
+
+server {
+    listen      80;
+    listen      [::]:80;
+    server_name app.example.com;
+    return      301 https://$host$request_uri;
+}
+
+server {
+    listen      443 ssl;
+    listen      [::]:443 ssl;
+    http2       on;
+    server_name app.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/app.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/app.example.com/privkey.pem;
+    ssl_protocols       TLSv1.3;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    server_tokens off;
+
+    # On every response, the API's included.  No location below uses
+    # add_header, which would drop these there; caching is set with expires.
+    # All but the first are deploy/securityHeaders.ts, and a test compares them.
+    add_header Strict-Transport-Security "max-age=63072000" always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Embedder-Policy "require-corp" always;
+    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=(), publickey-credentials-create=(self), publickey-credentials-get=(self)" always;
+    add_header Referrer-Policy "same-origin" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    gzip on;
+    gzip_vary on;
+    gzip_types text/css text/javascript application/javascript image/svg+xml;
+
+    # ----- The app
+
+    root /srv/app/dist;
+
+    # A path the app routes (/books/7) gets index.html, which is never cached,
+    # so a release shows on the next page load.
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location = /index.html {
+        expires -1;
+    }
+
+    # These files are named by their contents: a new release, new names.
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # ----- The API
+
+    # X-Forwarded-For is set to the address nginx saw, not added to what the
+    # client sent: the API counts failed sign-ins by it.  Run uvicorn with
+    # --proxy-headers --forwarded-allow-ips 127.0.0.1.
+    proxy_http_version 1.1;
+    proxy_set_header   Connection        "";
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Forwarded-For   $remote_addr;
+    proxy_set_header   X-Forwarded-Proto $scheme;
+
+    location ^~ /api/ {
+        proxy_pass http://app_api;
+    }
+
+    location ^~ /images/ {
+        proxy_pass http://app_api;
+    }
+}

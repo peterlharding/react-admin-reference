@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// Starts a new app from this one: bin/new-app <folder> "<Name>" ["<description>"]
+//
+// Copies the app as it stands here into a new git repository, under its own name, with a README and changelog of its
+// own, as version 0.1.0. The folder must not exist yet; its name becomes the package's name.
+import {execFileSync} from 'node:child_process';
+import {cpSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {basename, dirname, join, resolve} from 'node:path';
+
+const here = resolve(import.meta.dirname, '..');
+const [folder, name, description = `The ${name} app`] = process.argv.slice(2);
+if (!folder || !name) {
+    console.error('usage: bin/new-app <folder> "<Name>" ["<description>"]');
+    process.exit(2);
+}
+const target = resolve(folder);
+const packageName = basename(target);
+if (existsSync(target)) {
+    console.error(`bin/new-app: ${target} exists already`);
+    process.exit(1);
+}
+if (!/^[a-z0-9][a-z0-9._-]*$/.test(packageName)) {
+    console.error(`bin/new-app: the folder's name becomes the package's, so use lower-case letters, digits and hyphens: ${packageName}`);
+    process.exit(1);
+}
+
+const run = (command, ...args) => execFileSync(command, args, {cwd: target, encoding: 'utf8'}).trim();
+const edit = (file, change) => writeFileSync(join(target, file), change(readFileSync(join(target, file), 'utf8')));
+const editJson = (file, change) => edit(file, (text) => {
+    const data = JSON.parse(text);
+    change(data);
+    return `${JSON.stringify(data, null, 2)}\n`;
+});
+
+// ----- Copy every file git knows of or would, but what is about this repository itself
+
+const own = /^(LICENSE|README\.md|CHANGELOG\.md|release_notes\/.*|bin\/new-app)$/;
+const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {cwd: here, encoding: 'utf8'})
+    .split('\0').filter((file) => file && !own.test(file) && existsSync(join(here, file)));
+for (const file of files) {
+    mkdirSync(dirname(join(target, file)), {recursive: true});
+    cpSync(join(here, file), join(target, file));
+}
+
+// ----- Give it its own name
+
+const {version: from} = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+const quoted = (text) => `'${text.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'')}'`;
+
+editJson('package.json', (data) => Object.assign(data, {name: packageName, version: '0.1.0', description}));
+editJson('package-lock.json', (data) => {
+    Object.assign(data, {name: packageName, version: '0.1.0'});
+    Object.assign(data.packages[''], {name: packageName, version: '0.1.0'});
+});
+edit('src/identity.ts', (text) => text
+    .replace(/(appName = ).*;/, (_line, start) => `${start}${quoted(name)};`)
+    .replace(/(appDescription = ).*;/, (_line, start) => `${start}${quoted(description)};`)
+    .replace('// bin/new-app fills it in for a new app.\n', ''));
+edit('CLAUDE.md', (text) => text.replace(/(## About this repository\n\n)[\s\S]*?(?=\n## )/,
+    (_section, heading) => `${heading}${description}.\nStarted from react-admin-reference v${from}.\n`));
+writeFileSync(join(target, 'README.md'), `# ${name}
+
+${description}.
+Started from [react-admin-reference](https://github.com/peterlharding/react-admin-reference) v${from}.
+
+## Running it
+
+\`\`\`sh
+npm install
+cp .env.example .env      # then set APP_PORT, and API_URL once there is an API
+npm run dev
+\`\`\`
+
+With no \`API_URL\`, a sample API with made-up data answers, and the dev server prints how to sign in.
+\`make check\` runs everything that must pass before a change is done.
+
+## Reading further
+
+* \`docs/ARCHITECTURE.md\` - how it is put together, how to extend it, its security and its versioning.
+* \`docs/API_CONTRACT.md\` - what it expects of its API.
+`);
+
+// ----- Its own history
+
+run('git', 'init', '-q', '-b', 'main');
+run('bin/release', 'init');
+run('git', 'add', '-A');
+run('git', 'commit', '-q', '-m', `Start ${name} from react-admin-reference v${from}`);
+run('git', 'tag', '-a', 'v0.1.0', '-m', 'v0.1.0');
+
+console.log(`Made ${name} in ${target}, at v0.1.0. Next: cd ${folder} && npm install && make check`);
