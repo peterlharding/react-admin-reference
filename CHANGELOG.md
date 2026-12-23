@@ -7,6 +7,8 @@ User-facing notes for each release are in `release_notes/`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 
 - "Forgotten your password?" on the sign-in page, which asks for a link by email, and the page the link opens to set a new password.
@@ -35,6 +37,7 @@ User-facing notes for each release are in `release_notes/`.
 
 - The empty repository.
 
-[Unreleased]: https://github.com/peterlharding/react-admin-reference/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/peterlharding/react-admin-reference/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/peterlharding/react-admin-reference/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/peterlharding/react-admin-reference/compare/v0.0.0...v0.1.0
 [0.0.0]: https://github.com/peterlharding/react-admin-reference/releases/tag/v0.0.0
