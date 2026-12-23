@@ -36,7 +36,7 @@ It is never part of the build.
 * `src/identity.ts` - the app's name, wherever it is shown.
 * `src/records/specs.ts` - every kind of record the app shows, as data: its fields, who may do what, and the lists on its page (`spec.ts` says what a spec holds).
 * `src/features/records/` - the list, view, edit and new pages that every spec drives.
-* `src/features/auth/` - the session's state, the sign-in page and the user's own account page.
+* `src/features/auth/` - the session's state, the sign-in page, a forgotten password, and the user's own account page.
 * `src/features/toasts/` - the messages in the corner.
 * `src/services/session.ts` - everything about signing in, renewing and signing out.
 * `src/services/api.ts` - the RTK Query API, which pages use through its hooks.
@@ -69,6 +69,7 @@ Delete their specs, menu items and `mock/data.ts` tables; the type check and the
   They use the browser's own WebAuthn API, with no library, and work on HTTPS or `localhost` only (not `127.0.0.1`).
 * The Content Security Policy allows only the app's own files, with no inline script or style, and Trusted Types refuse scripts and HTML made from strings.
   `npm run preview` serves the build with the same headers as nginx (`deploy/securityHeaders.ts`), so check a new library there.
+* The token of a link to set a forgotten password comes after `#`, so no server sees it, and the app takes it out of the address bar and the history at once.
 * Roles decide what the app offers; the API decides what is allowed.
 * npm runs no package's install scripts and takes no version less than a week old (`.npmrc`).
 

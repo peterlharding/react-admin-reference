@@ -14,6 +14,7 @@ const REFRESH_SECONDS = 90 * 24 * 3600;
 const CHALLENGE_MS = 5 * 60 * 1000;
 const FREE_ATTEMPTS = 5;
 const PASSWORD_MIN = 12;
+const RESET_MS = 30 * 60 * 1000;
 
 // Not the plain 'refresh_token' of the contract: cookies ignore the port, so it would clash with another app being
 // developed on this machine.
@@ -60,6 +61,18 @@ interface Passkey {
     publicKey: string;          // SPKI, base64url
 }
 
+interface ResetLink {
+    userId: number;
+    expires: number;
+}
+
+/** An email the sample API would have sent. */
+export interface SentMail {
+    to: string;
+    subject: string;
+    body: string;
+}
+
 interface Challenge {
     value: string;
     userId: number | null;      // the user adding a passkey; null for a sign-in
@@ -81,7 +94,7 @@ interface CredentialJson {
 
 // ---------------------------------------------------------------------------
 
-export const createMockApi = () => {
+export const createMockApi = ({onMail = (_mail: SentMail) => {}} = {}) => {
 
     const tables = sampleTables();
     const passwords = new Map(tables.users.rows.map((user) => [user.id, samplePassword]));
@@ -89,6 +102,9 @@ export const createMockApi = () => {
     const refreshTokens = new Map<string, RefreshToken>();
     const passkeys: Passkey[] = [];
     const challenges = new Map<string, Challenge>();
+    const resetLinks = new Map<string, ResetLink>();
+    const resetsAsked = new Map<string, number>();
+    const outbox: SentMail[] = [];
     let failures = {count: 0, lockedUntil: 0};
 
     const userById = (id: number): Row | undefined => tables.users.rows.find((user) => user.id === id && user.is_active);
@@ -187,6 +203,25 @@ export const createMockApi = () => {
         }
     };
 
+    // ----- A forgotten password
+
+    const forgetResetLinks = (userId: number) => {
+        for (const [token, link] of resetLinks) {
+            if (link.userId === userId) {
+                resetLinks.delete(token);
+            }
+        }
+    };
+
+    const resetLinkUser = (token: unknown): Row => {
+        const link = resetLinks.get(String(token));
+        const user = (link && link.expires > Date.now()) ? userById(link.userId) : undefined;
+        if (!user) {
+            throw new Refused(400, 'This link has expired or been used. Ask for a new one');
+        }
+        return user;
+    };
+
     // ----- Passkeys
 
     const newChallenge = (userId: number | null) => {
@@ -277,8 +312,45 @@ export const createMockApi = () => {
             checkPassword(user, body.current_password);
             checkNewPassword(body.new_password, 'new_password');
             passwords.set(user.id, String(body.new_password));
+            forgetResetLinks(user.id);
             endSessions(({userId}) => userId === user.id);
             return startSession(user);
+        },
+
+        'POST password-reset': (request, body) => {
+            const email = String(body.email ?? '').trim().toLowerCase();
+            if (!/^[^@\s]+@[^@\s]+$/.test(email)) {
+                throw new Refused(422, [{loc: ['body', 'email'], msg: 'Enter an email address'}]);
+            }
+            // Every request counts, found or not, so that nobody can fill someone's inbox.
+            const asked = (resetsAsked.get(email) ?? 0) + 1;
+            resetsAsked.set(email, asked);
+            if (asked > FREE_ATTEMPTS) {
+                throw new Refused(429, 'Too many attempts', {'Retry-After': '60'});
+            }
+            for (const user of tables.users.rows.filter((u) => String(u.email).toLowerCase() === email && u.is_active)) {
+                forgetResetLinks(user.id);
+                const token = randomBytes(32).toString('base64url');
+                resetLinks.set(token, {userId: user.id, expires: Date.now() + RESET_MS});
+                const mail = {
+                    to: String(user.email), subject: 'Set a new password',
+                    body: `To set a new password for ${user.username}, open ${new URL(request.url).origin}/reset-password#token=${token} within 30 minutes.`,
+                };
+                outbox.push(mail);
+                onMail(mail);
+            }
+            return json(null, 202);
+        },
+
+        'POST password-reset/check': (_request, body) => json({username: resetLinkUser(body.token).username}),
+
+        'POST password-reset/complete': (_request, body) => {
+            const user = resetLinkUser(body.token);
+            checkNewPassword(body.new_password, 'new_password');
+            passwords.set(user.id, String(body.new_password));
+            forgetResetLinks(user.id);
+            endSessions(({userId}) => userId === user.id);
+            return noContent();
         },
 
         'POST passkey/options': (request) => {
@@ -510,5 +582,7 @@ export const createMockApi = () => {
         handle,
         /** For tests: every access token stops working now, as if its 15 minutes were up. */
         expireAccessTokens: () => accessTokens.clear(),
+        /** For tests: the emails sent since the last call. */
+        sentMail: () => outbox.splice(0),
     };
 };

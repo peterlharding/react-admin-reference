@@ -5,8 +5,6 @@ import * as yup from 'yup';
 
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
-import Card from 'react-bootstrap/Card';
-import Container from 'react-bootstrap/Container';
 import Form from 'react-bootstrap/Form';
 
 import {useAppDispatch, useAppSelector} from '../../app/store';
@@ -14,16 +12,19 @@ import {appName} from '../../identity';
 import {passkeyAutofillSupported, passkeysSupported} from '../../services/passkeys';
 import {type Failure, signIn, signInWithPasskey} from '../../services/session';
 import {signInErrorMessage} from '../../util/apiError';
-import {appVersion} from '../../version';
 import {selectAuth} from './authSlice';
+import SignInCard from './SignInCard';
 
 const schema = yup.object({
     username: yup.string().trim().required('Enter your username'),
     password: yup.string().required('Enter your password'),
 });
 
-/** The sign-in page, shown in place of any page while there is no session; the address is kept for after. */
-const SignInForm = () => {
+/**
+ * The sign-in page, shown in place of any page while there is no session; the address is kept for after.
+ * `onForgotten` asks for a link to set a new password.
+ */
+const SignInForm = ({onForgotten}: {onForgotten: () => void}) => {
 
     const dispatch = useAppDispatch();
     const {notice} = useAppSelector(selectAuth);
@@ -67,42 +68,36 @@ const SignInForm = () => {
     };
 
     return (
-        <Container as='main' className='sign-in'>
-            <title>{`Sign in - ${appName}`}</title>
-            <Card className='mx-auto shadow-sm'>
-                <Card.Body className='p-4'>
-                    <h1 className='h3 mb-4'>{appName}</h1>
+        <SignInCard title='Sign in' heading={appName}>
+            {(notice && !message) && <Alert variant='info' className='py-2'>{notice}</Alert>}
+            {(message) && <Alert variant='danger' className='py-2'>{message}</Alert>}
 
-                    {(notice && !message) && <Alert variant='info' className='py-2'>{notice}</Alert>}
-                    {(message) && <Alert variant='danger' className='py-2'>{message}</Alert>}
+            <Form noValidate onSubmit={handleSubmit(async ({username, password}) =>
+                show(await dispatch(signIn(username, password))))}>
+                <Form.Group className='mb-3' controlId='username'>
+                    <Form.Label>Username</Form.Label>
+                    <Form.Control {...register('username')} autoComplete='username webauthn' autoCapitalize='none'
+                                  spellCheck={false} isInvalid={Boolean(errors.username)}/>
+                    <Form.Control.Feedback type='invalid'>{errors.username?.message}</Form.Control.Feedback>
+                </Form.Group>
+                <Form.Group className='mb-4' controlId='password'>
+                    <Form.Label>Password</Form.Label>
+                    <Form.Control {...register('password')} type='password' autoComplete='current-password'
+                                  isInvalid={Boolean(errors.password)}/>
+                    <Form.Control.Feedback type='invalid'>{errors.password?.message}</Form.Control.Feedback>
+                </Form.Group>
+                <Button type='submit' className='w-100' disabled={isSubmitting || askingForPasskey}>Sign In</Button>
+            </Form>
 
-                    <Form noValidate onSubmit={handleSubmit(async ({username, password}) =>
-                        show(await dispatch(signIn(username, password))))}>
-                        <Form.Group className='mb-3' controlId='username'>
-                            <Form.Label>Username</Form.Label>
-                            <Form.Control {...register('username')} autoComplete='username webauthn' autoCapitalize='none'
-                                          spellCheck={false} isInvalid={Boolean(errors.username)}/>
-                            <Form.Control.Feedback type='invalid'>{errors.username?.message}</Form.Control.Feedback>
-                        </Form.Group>
-                        <Form.Group className='mb-4' controlId='password'>
-                            <Form.Label>Password</Form.Label>
-                            <Form.Control {...register('password')} type='password' autoComplete='current-password'
-                                          isInvalid={Boolean(errors.password)}/>
-                            <Form.Control.Feedback type='invalid'>{errors.password?.message}</Form.Control.Feedback>
-                        </Form.Group>
-                        <Button type='submit' className='w-100' disabled={isSubmitting || askingForPasskey}>Sign In</Button>
-                    </Form>
+            {(passkeysSupported()) && (
+                <Button variant='outline-primary' className='w-100 mt-2' onClick={onPasskey}
+                        disabled={isSubmitting || askingForPasskey}>
+                    Sign In with a Passkey
+                </Button>
+            )}
 
-                    {(passkeysSupported()) && (
-                        <Button variant='outline-primary' className='w-100 mt-2' onClick={onPasskey}
-                                disabled={isSubmitting || askingForPasskey}>
-                            Sign In with a Passkey
-                        </Button>
-                    )}
-                </Card.Body>
-                <Card.Footer className='px-4 small text-body-secondary'>{appVersion}</Card.Footer>
-            </Card>
-        </Container>
+            <Button variant='link' className='w-100 mt-2' onClick={onForgotten}>Forgotten your password?</Button>
+        </SignInCard>
     );
 };
 

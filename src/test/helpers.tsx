@@ -43,6 +43,7 @@ export const startApi = () => {
     return {
         requests,
         expireAccessTokens: api.expireAccessTokens,
+        sentMail: api.sentMail,
         intercept: (responder: Responder) => { state.intercept = responder; },
         requestsTo: (path: string) => requests.filter((request) => pathOf(request) === path),
     };

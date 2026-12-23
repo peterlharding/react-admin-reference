@@ -42,6 +42,24 @@ A session is:
 * A wrong current password is 403, not 401.
 * The roles are `viewer`, `editor`, `manager` and `admin`, each able to do what the ones before it can.
 
+## A forgotten password
+
+None of these needs a session or the cookie.
+
+| Endpoint | Body | Answer |
+| --- | --- | --- |
+| `POST /password-reset` | `email` | 202, whether or not the address is known; the email goes after the answer |
+| `POST /password-reset/check` | `token` | `username`, if the link still works |
+| `POST /password-reset/complete` | `token`, `new_password` | 204; every session of the user's is over |
+
+* The email links to `/reset-password#token=<token>` on the app's own origin.
+  After `#`, the token is in no server's log or `Referer` header, and the app takes it out of the address bar.
+* A link works once, for at most 30 minutes, and stops working when the password changes or a newer link is asked for.
+* A link that does not work is 400 with a `detail` saying so, and a new password that is too short is a 422 on `new_password`.
+* Asking is throttled by address and by email address, and every request counts, found or not; answer with 429.
+* An API that cannot send email answers `/password-reset` with 503 and a `detail` saying whom to ask.
+* Setting a new password signs nobody in.
+
 ## Passkeys
 
 WebAuthn Level 3, with the options and credentials in its standard JSON forms.

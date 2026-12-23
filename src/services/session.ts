@@ -37,11 +37,12 @@ const withCookieLock = <T>(send: () => Promise<T>): Promise<T> =>
 
 // A request to the auth endpoints that the cookie goes with. X-Requested-With, which no cross-site form can send,
 // shows the API it came from a script on this origin.
-const post = async <T>(path: string, {body, token}: {body?: unknown, token?: string} = {}): Promise<Answer<T>> => {
+const post = async <T>(path: string, {body, token, cookie = true}: {body?: unknown, token?: string, cookie?: boolean} = {},
+): Promise<Answer<T>> => {
     try {
         const response = await fetch(`${apiRoot}/auth${path}`, {
             method: 'POST',
-            credentials: 'same-origin',
+            credentials: (cookie) ? 'same-origin' : 'omit',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest',
                 ...((token) ? {Authorization: `Bearer ${token}`} : {}),
@@ -185,6 +186,20 @@ export const addPasskey = (name: string, password: string): SessionThunk<Answer<
     const added = await dispatch(postSignedIn('/passkeys', {challenge_id: data.challenge_id, name, credential}));
     return (added.failure) ? {failure: added.failure} : {data: true};
 };
+
+// ----- A forgotten password. None of these needs the cookie, so they go without it, and without the lock.
+
+/** Asks for a link by email to set a new password. The answer is the same whether or not the address is known. */
+export const requestPasswordReset = async (email: string): Promise<Failure | undefined> =>
+    (await post('/password-reset', {body: {email}, cookie: false})).failure;
+
+/** Whom a link from the email is for, if it still works. */
+export const checkPasswordReset = (token: string) =>
+    post<{username: string}>('/password-reset/check', {body: {token}, cookie: false});
+
+/** Sets the new password, which ends every session of the user's. They then sign in with it. */
+export const completePasswordReset = async (token: string, password: string): Promise<Failure | undefined> =>
+    (await post('/password-reset/complete', {body: {token, new_password: password}, cookie: false})).failure;
 
 // ----- The API's requests
 

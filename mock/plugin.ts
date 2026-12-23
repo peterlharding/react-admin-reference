@@ -14,8 +14,9 @@ const readBody = async (incoming: IncomingMessage): Promise<Buffer> => {
     return Buffer.concat(chunks);
 };
 
-const middleware = (): Connect.NextHandleFunction => {
-    const api = createMockApi();
+const middleware = (log: (message: string) => void): Connect.NextHandleFunction => {
+    // The sample API sends no email: what it would send is shown in the terminal.
+    const api = createMockApi({onMail: ({to, body}) => log(`\n  Email to ${to}: ${body}\n`)});
 
     const answer = async (incoming: IncomingMessage, outgoing: ServerResponse) => {
         const headers = new Headers(Object.entries(incoming.headers)
@@ -41,11 +42,11 @@ export const mockApi = (): Plugin => ({
     name: 'mock-api',
     apply: 'serve',
     configureServer: (server) => {
-        server.middlewares.use(middleware());
+        server.middlewares.use(middleware((message) => server.config.logger.info(message)));
         server.config.logger.info(`\n  No API_URL is set, so the sample API in mock/ answers.\n`
             + `  Sign in as admin, manager, editor or viewer, with the password ${samplePassword}\n`);
     },
     configurePreviewServer: (server) => {
-        server.middlewares.use(middleware());
+        server.middlewares.use(middleware((message) => server.config.logger.info(message)));
     },
 });

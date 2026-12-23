@@ -7,6 +7,12 @@ User-facing notes for each release are in `release_notes/`.
 
 ## [Unreleased]
 
+### Added
+
+- "Forgotten your password?" on the sign-in page, which asks for a link by email, and the page the link opens to set a new password.
+  The link's token is taken out of the address bar and the history as soon as it is read.
+- The API contract's endpoints for it, and the sample API's, which shows what it would have emailed in the terminal.
+
 ### Fixed
 
 - The API contract says plainly that a field with no value is `null`; it could be read as the opposite.
