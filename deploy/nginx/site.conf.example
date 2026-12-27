@@ -3,6 +3,10 @@
 #     app.example.com     the app's own host name
 #     /srv/app/dist       where `npm run build` puts the app
 #     127.0.0.1:8600      where the API listens
+#     app_api             the upstream's name: one of its own for each site,
+#                         as every site nginx loads shares them
+#     listen 443 / 80     add the site's own address (listen 192.0.2.10:443
+#                         ssl) on a server with one for each site
 #
 # nginx serves the built app and passes /api and /images to the API, as the
 # Vite dev server does in development (vite.config.ts). So the app and the API

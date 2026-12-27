@@ -7,6 +7,10 @@ User-facing notes for each release are in `release_notes/`.
 
 ## [Unreleased]
 
+### Changed
+
+- The nginx example says to give the upstream a name of its own for each site, and where to add a site's own listen address.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
